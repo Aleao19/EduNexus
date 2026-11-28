@@ -1,4 +1,4 @@
-@model EduNexus.Abstracciones.ModelosParaUI.Notas.ConsultaNotasDto
+﻿@model EduNexus.Abstracciones.ModelosParaUI.Notas.ConsultaNotasDto
 
 @using System
 @using System.Linq
@@ -595,6 +595,20 @@
                     Buscar calificaciones
                 </button>
 
+                @if (Model.es_administrador || Model.es_docente || Model.es_estudiante)
+                {
+                    <select name="formato" id="formato_boletin" class="form-control selector-formato">
+                        <option value="">Formato del boletín</option>
+                        <option value="PDF">PDF</option>
+                        <option value="Excel">Excel</option>
+                    </select>
+
+                    <button type="submit"
+                            class="boton boton-secundario"
+                            formaction="@Url.Action("GenerarBoletin", "ConsultaNotas")">
+                        Generar boletín
+                    </button>
+                }
                 <a href="@Url.Action(
                     "Index",
                     "ConsultaNotas")"

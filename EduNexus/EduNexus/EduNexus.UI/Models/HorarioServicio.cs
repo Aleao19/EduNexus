@@ -1,4 +1,4 @@
-using EduNexus.Abstracciones.ModelosParaUI.Horarios;
+﻿using EduNexus.Abstracciones.ModelosParaUI.Horarios;
 using EduNexus.UI.Models.Identity;
 using System;
 using System.Collections.Generic;

@@ -623,3 +623,9 @@ img, canvas {
     margin-left: .5rem;
     vertical-align: .2em;
 }
+/* Consulta de calificaciones: selector del formato del boletín */
+.consulta-notas .acciones .selector-formato {
+    display: inline-block;
+    width: auto;
+    min-width: 190px;
+}

@@ -32,6 +32,9 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938, processorArchitecture=MSIL">
+      <HintPath>..\packages\BouncyCastle.Cryptography.2.7.0\lib\net461\BouncyCastle.Cryptography.dll</HintPath>
+    </Reference>
     <Reference Include="System" />
     <Reference Include="System.ComponentModel.DataAnnotations" />
     <Reference Include="System.Core" />
@@ -44,6 +47,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="ModelosParaUI\Asistencia\AsistenciaDto.cs" />
+    <Compile Include="ModelosParaUI\Asistencia\ReporteAsistenciaDto.cs" />
+    <Compile Include="ModelosParaUI\Boletin\BoletinDto.cs" />
+    <Compile Include="ModelosParaUI\Boletin\BoletinMateriaDto.cs" />
     <Compile Include="ModelosParaUI\Horarios\HorarioConsultaDto.cs" />
     <Compile Include="ModelosParaUI\AsignacionesDocentes\AsignacionDocenteDto.cs" />
     <Compile Include="ModelosParaUI\Asignaciones\AsignacionesDto.cs" />
@@ -56,17 +62,34 @@
     <Compile Include="ModelosParaUI\ExpedienteAcademico\ExpedienteAcademicoDtos.cs" />
     <Compile Include="ModelosParaUI\Grados\GradosDto.cs" />
     <Compile Include="ModelosParaUI\Horarios\HorariosDto.cs" />
+    <Compile Include="ModelosParaUI\Materiales\MaterialDto.cs" />
     <Compile Include="ModelosParaUI\Materias\MateriasDto.cs" />
     <Compile Include="ModelosParaUI\Materias\MateriaSeccionDto.cs" />
+    <Compile Include="ModelosParaUI\Notas\ConsultaNotasDto.cs" />
+    <Compile Include="ModelosParaUI\Notas\ModificarNotaDto.cs" />
+    <Compile Include="ModelosParaUI\Notas\NotaDto.cs" />
+    <Compile Include="ModelosParaUI\Notas\RegistroNotasDto.cs" />
+    <Compile Include="ModelosParaUI\Notas\ResumenNotasDto.cs" />
     <Compile Include="ModelosParaUI\Prematriculas\PrematriculaDto.cs" />
     <Compile Include="ModelosParaUI\Roles\RolDto.cs" />
+    <Compile Include="ModelosParaUI\SalidasEstudiantes\SalidaEstudianteDto.cs" />
     <Compile Include="ModelosParaUI\Secciones\EstudianteAsignadoDto.cs" />
     <Compile Include="ModelosParaUI\Secciones\SeccionesDto.cs" />
     <Compile Include="ModelosParaUI\Usuarios\UsuarioDto.cs" />
+    <Compile Include="obj\Debug\.NETFramework,Version=v4.8.AssemblyAttributes.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Folder Include="bin\Release\" />
     <Folder Include="Controllers\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include=".vs\EduNexus.Abstracciones.csproj.dtbcache.json" />
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="bin\Debug\EduNexus.Abstracciones.dll" />
+    <Content Include="bin\Debug\EduNexus.Abstracciones.pdb" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

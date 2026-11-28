@@ -1,4 +1,4 @@
-namespace EduNexus.UI.Models.Identity
+﻿namespace EduNexus.UI.Models.Identity
 {
     public class MateriaEntity
     {

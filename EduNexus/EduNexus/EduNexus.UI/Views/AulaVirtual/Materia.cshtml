@@ -11,14 +11,46 @@
     int idSeccionClase = (int)ViewBag.IdSeccion;
 
     var estudiantes = (ViewBag.Estudiantes as List<string>) ?? new List<string>();
+    var adecuacionesClase = (ViewBag.AdecuacionesClase as List<EduNexus.Abstracciones.ModelosParaUI.ExpedienteAcademico.CasoApoyoDto>)
+        ?? new List<EduNexus.Abstracciones.ModelosParaUI.ExpedienteAcademico.CasoApoyoDto>();
+    var notificacionesClase = (ViewBag.NotificacionesClase as List<EduNexus.UI.Models.Identity.NotificacionEntity>)
+        ?? new List<EduNexus.UI.Models.Identity.NotificacionEntity>();
+    var recordatoriosClase = (ViewBag.RecordatoriosClase as List<EduNexus.UI.Controllers.RecordatorioClaseVm>)
+        ?? new List<EduNexus.UI.Controllers.RecordatorioClaseVm>();
     var resumenes = (ViewBag.ResumenPorAsignacion as Dictionary<int, EduNexus.UI.Controllers.ResumenAsignacionVm>)
         ?? new Dictionary<int, EduNexus.UI.Controllers.ResumenAsignacionVm>();
     var asignaciones = (Model ?? new List<EduNexus.Abstracciones.ModelosParaUI.Asignaciones.AsignacionesDto>()).ToList();
     double? promedioClase = ViewBag.PromedioClase as double?;
+    string nivelRendimiento = ViewBag.NivelRendimiento as string ?? "Sin calificaciones";
+
+    string badgeRendimiento;
+    switch (nivelRendimiento)
+    {
+        case "Alto":
+            badgeRendimiento = "bg-success-lt text-success";
+            break;
+        case "Aceptable":
+            badgeRendimiento = "bg-blue-lt text-blue";
+            break;
+        case "En riesgo":
+            badgeRendimiento = "bg-danger-lt text-danger";
+            break;
+        default:
+            badgeRendimiento = "bg-secondary-lt text-secondary";
+            break;
+    }
 
     int totalAsignaciones = asignaciones.Count;
-    int pendientes = asignaciones.Count(a => (a.estado ?? "").ToLower() == "pendiente");
-    int entregadas = asignaciones.Count(a => (a.estado ?? "").ToLower().StartsWith("entreg"));
+    int pendientes = asignaciones.Count(a =>
+    {
+        string est = (a.estado ?? "").ToLower();
+        return est == "pendiente" || est.StartsWith("atrasad");
+    });
+    int entregadas = asignaciones.Count(a =>
+    {
+        string est = (a.estado ?? "").ToLower();
+        return est.StartsWith("entreg") || est.StartsWith("calificad");
+    });
     double porcentajeAsignado = asignaciones.Sum(a => (double)a.porcentaje_nota);
 
     Func<DateTime, string> fmtFecha = d => d == DateTime.MinValue ? "—" : d.ToString("dd MMM yyyy, HH:mm");
@@ -44,7 +76,10 @@
     <div class="col-sm-6 col-lg-3">
         <div class="card card-sm">
             <div class="card-body">
-                <div class="text-secondary small">@(esEstudiante ? "Mi promedio" : "Promedio de la clase")</div>
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                    <div class="text-secondary small">@(esEstudiante ? "Mi promedio" : "Promedio de la clase")</div>
+                    <span class="badge @badgeRendimiento">@nivelRendimiento</span>
+                </div>
                 <div class="h2 mb-0">@(promedioClase.HasValue ? promedioClase.Value.ToString("0.0") : "—")</div>
             </div>
         </div>
@@ -141,16 +176,27 @@
                 @if (asignaciones.Any())
                 {
                     <input type="search" id="buscarAsignacion" class="form-control form-control-sm" style="width:220px"
-                           placeholder="Buscar asignación..." />
-                }
-                @if (esEstudiante && asignaciones.Any())
-                {
-                    <div class="btn-group flex-wrap" role="group" aria-label="Filtrar asignaciones" id="filtrosAsignaciones">
-                        <button type="button" class="btn btn-sm btn-outline-secondary active" data-filtro="todas">Todas</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="pendiente">Pendientes</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="entreg">Entregadas</button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="calificad">Calificadas</button>
-                    </div>
+                           maxlength="100" placeholder="Buscar asignación..." />
+
+                    if (esEstudiante)
+                    {
+                        <div class="btn-group flex-wrap" role="group" aria-label="Filtrar asignaciones" id="filtrosAsignaciones">
+                            <button type="button" class="btn btn-sm btn-outline-secondary active" data-filtro="todas">Todas</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="pendiente">Pendientes</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="atrasad">Atrasadas</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="entreg">Entregadas</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="calificad">Calificadas</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="btn-group flex-wrap" role="group" aria-label="Filtrar asignaciones" id="filtrosAsignaciones">
+                            <button type="button" class="btn btn-sm btn-outline-secondary active" data-filtro="todas">Todas</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="abierta">Abiertas</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="programada">Programadas</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-filtro="cerrada">Cerradas</button>
+                        </div>
+                    }
                 }
             </div>
 
@@ -201,9 +247,18 @@
                             badgeClass = "bg-info-lt text-info";
                             estadoTexto = "Calificada";
                             break;
+                        case "abierta":
                         case "publicada":
                             badgeClass = "bg-blue-lt text-blue";
-                            estadoTexto = "Publicada";
+                            estadoTexto = "Abierta";
+                            break;
+                        case "programada":
+                            badgeClass = "bg-purple-lt text-purple";
+                            estadoTexto = "Programada";
+                            break;
+                        case "cerrada":
+                            badgeClass = "bg-secondary-lt text-secondary";
+                            estadoTexto = "Cerrada";
                             break;
                         default:
                             badgeClass = "bg-secondary-lt text-secondary";
@@ -215,7 +270,10 @@
                         ? "Ver entrega"
                         : (estadoFiltro.StartsWith("atrasad") ? "Ver detalle" : "Entregar");
 
-                    <div class="col-12 tarjeta-asignacion" data-estado="@estadoFiltro" data-nombre="@((asignacion.nombre ?? "").ToLower())">
+                    <div class="col-12 tarjeta-asignacion"
+                         data-estado="@estadoFiltro"
+                         data-nombre="@((asignacion.nombre ?? "").ToLower())"
+                         data-descripcion="@((asignacion.descripcion ?? "").ToLower())">
                         <div class="card mb-3">
                             <div class="card-body">
                                 <div class="row align-items-center g-3">
@@ -334,13 +392,13 @@
             }
         </div>
         <div id="sinResultadosAsignaciones" class="alert alert-info d-none">
-            No hay asignaciones que coincidan con este filtro.
+            No hay asignaciones que coincidan con los criterios de búsqueda.
         </div>
     </div>
 
     @* ===================== TAB: ESTUDIANTES ===================== *@
     <div class="tab-pane fade" id="tab-estudiantes" role="tabpanel">
-        <div class="card">
+        <div class="card mb-3">
             <div class="card-header">
                 <h3 class="card-title">Estudiantes de la sección</h3>
             </div>
@@ -362,6 +420,56 @@
                 <div class="empty">
                     <p class="empty-title">La sección no tiene estudiantes asignados</p>
                     <p class="empty-subtitle text-secondary">Cuando se asignen estudiantes a la sección aparecerán aquí.</p>
+                </div>
+            }
+        </div>
+
+        @* RAV-12-011: adecuaciones activas visibles en la clase *@
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">@(esEstudiante ? "Mis adecuaciones activas" : "Adecuaciones activas en la clase")</h3>
+            </div>
+            @if (adecuacionesClase.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-vcenter card-table">
+                        <thead>
+                            <tr>
+                                @if (!esEstudiante)
+                                {
+                                    <th>Estudiante</th>
+                                }
+                                <th>Tipo de adecuación</th>
+                                <th>Descripción</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var adec in adecuacionesClase)
+                            {
+                                <tr>
+                                    @if (!esEstudiante)
+                                    {
+                                        <td class="fw-medium">@adec.estudiante</td>
+                                    }
+                                    <td>@adec.tipo</td>
+                                    <td class="text-secondary">@(string.IsNullOrWhiteSpace(adec.descripcion) ? "—" : adec.descripcion)</td>
+                                    <td><span class="badge bg-success-lt text-success">@adec.estado</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="card-body">
+                    <div class="empty">
+                        <p class="empty-title">Sin adecuaciones activas</p>
+                        <p class="empty-subtitle text-secondary">
+                            @(esEstudiante ? "No tienes adecuaciones activas registradas." : "No hay adecuaciones activas registradas para los estudiantes de esta sección.")
+                        </p>
+                    </div>
                 </div>
             }
         </div>
@@ -515,7 +623,7 @@
                 </div>
             </div>
             <div class="col-lg-5">
-                <div class="card">
+                <div class="card mb-3">
                     <div class="card-header">
                         <h3 class="card-title">Comunicados</h3>
                     </div>
@@ -526,6 +634,76 @@
                         </div>
                     </div>
                 </div>
+
+                @* RAV-12-013: recordatorios de asignaciones abiertas o próximas a vencer *@
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h3 class="card-title">Recordatorios</h3>
+                    </div>
+                    @if (recordatoriosClase.Any())
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var rec in recordatoriosClase)
+                            {
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <div class="fw-medium">@rec.titulo</div>
+                                        <span class="badge @(rec.es_urgente ? "bg-warning-lt text-warning" : "bg-blue-lt text-blue")">
+                                            @rec.etiqueta_urgencia
+                                        </span>
+                                    </div>
+                                    <div class="text-secondary small mb-1">@rec.detalle</div>
+                                    <div class="text-muted small">
+                                        Cierre: @(rec.fecha_cierre.HasValue ? rec.fecha_cierre.Value.ToString("dd/MM/yyyy HH:mm") : "Sin fecha de cierre")
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="card-body">
+                            <div class="empty">
+                                <p class="empty-title">Sin recordatorios pendientes</p>
+                                <p class="empty-subtitle text-secondary">No hay asignaciones pendientes o próximas a vencer en esta clase.</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @* RAV-12-012: notificaciones visibles en el contexto de la clase *@
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Notificaciones</h3>
+                    </div>
+                    @if (notificacionesClase.Any())
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var notif in notificacionesClase)
+                            {
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <div class="fw-medium">@(string.IsNullOrWhiteSpace(notif.titulo) ? "Notificación" : notif.titulo)</div>
+                                        <span class="badge @(notif.leida ? "bg-secondary-lt text-secondary" : "bg-warning-lt text-warning")">
+                                            @(notif.leida ? "Leída" : "No leída")
+                                        </span>
+                                    </div>
+                                    <div class="text-secondary small mb-1">@notif.mensaje</div>
+                                    <div class="text-muted small">@notif.fecha_creacion.ToString("dd/MM/yyyy HH:mm")</div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="card-body">
+                            <div class="empty">
+                                <p class="empty-title">Sin notificaciones</p>
+                                <p class="empty-subtitle text-secondary">No hay notificaciones registradas para esta clase.</p>
+                            </div>
+                        </div>
+                    }
+                </div>
             </div>
         </div>
     </div>
@@ -533,10 +711,10 @@
 </div>
 
 @section scripts {
-        <script src="@Url.Content("~/Scripts/AulaVirtual/FiltroAsignaciones.js")"></script>
-        @if (esDocente)
-        {
-            <script src="@Url.Content("~/Scripts/Asistencia/ListaAsistencia.js")"></script>
-            <script src="@Url.Content("~/Scripts/AulaVirtual/Material.js")"></script>
-        }
+    <script src="@Url.Content("~/Scripts/AulaVirtual/FiltroAsignaciones.js")"></script>
+    @if (esDocente)
+    {
+        <script src="@Url.Content("~/Scripts/Asistencia/ListaAsistencia.js")"></script>
+        <script src="@Url.Content("~/Scripts/AulaVirtual/Material.js")"></script>
     }
+}

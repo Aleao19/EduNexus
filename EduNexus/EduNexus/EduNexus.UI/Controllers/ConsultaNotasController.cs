@@ -1,4 +1,4 @@
-using EduNexus.Abstracciones.ModelosParaUI.Notas;
+﻿using EduNexus.Abstracciones.ModelosParaUI.Notas;
 using EduNexus.Abstracciones.ModelosParaUI.Usuarios;
 using EduNexus.UI.Models;
 using EduNexus.UI.Models.Identity;
@@ -8,6 +8,8 @@ using System.Data.Entity;
 using System.Linq;
 using System.Web;
 using System.Web.Mvc;
+using EduNexus.Abstracciones.ModelosParaUI.Boletin;
+using System.Text.RegularExpressions;
 
 namespace EduNexus.UI.Controllers
 {
@@ -70,6 +72,8 @@ namespace EduNexus.UI.Controllers
 
                 RolesSistema.Es(
                     usuario, RolesSistema.Estudiante) ||
+                RolesSistema.Es(
+                    usuario, RolesSistema.Director) ||
 
                 RolesSistema.Es(
                     usuario, RolesSistema.Padre);
@@ -146,8 +150,8 @@ namespace EduNexus.UI.Controllers
 
                 fecha_hasta = fecha_hasta,
 
-                es_administrador = RolesSistema.Es(
-                    usuario, RolesSistema.Administrador),
+                es_administrador = EsAdministradorODirector
+                    (usuario),
 
                 es_docente = RolesSistema.Es(
                     usuario, RolesSistema.Docente),
@@ -438,6 +442,198 @@ namespace EduNexus.UI.Controllers
         }
 
         // ========================================
+        // GENERAR BOLETÍN (RNOT-13-004)
+        // Usa los mismos filtros de la consulta de calificaciones
+        // ========================================
+
+        [HttpGet]
+        public ActionResult GenerarBoletin(
+            string id_estudiante,
+            int? id_seccion,
+            int? id_calendario,
+            string periodo,
+            string formato)
+        {
+            var usuario = UsuarioActual();
+
+            bool esEstudiante = RolesSistema.Es(usuario, RolesSistema.Estudiante);
+            bool esPersonal = EsAdministradorODirector(usuario) || RolesSistema.Es(usuario, RolesSistema.Docente);
+
+            // El padre o encargado no genera boletines
+            if (!esEstudiante && !esPersonal)
+            {
+                return SinAccesoBoletin();
+            }
+
+            id_estudiante = LimpiarTexto(id_estudiante);
+
+            // Escenario 10: el estudiante solo puede generar el suyo
+            if (esEstudiante)
+            {
+                if (!string.IsNullOrEmpty(id_estudiante) && id_estudiante != usuario.id_usuario)
+                {
+                    return SinAccesoBoletin();
+                }
+
+                id_estudiante = usuario.id_usuario;
+                id_seccion = null;
+            }
+
+            // El año lectivo sale de la sección; si no hay sección, del filtro o del año vigente
+            int? idCalendario = id_calendario;
+
+            if (id_seccion.HasValue)
+            {
+                int idSeccionConsulta = id_seccion.Value;
+                int? calendarioSeccion = db.Secciones
+                    .Where(s => s.id_seccion == idSeccionConsulta)
+                    .Select(s => (int?)s.fk_id_calendario).FirstOrDefault();
+
+                if (!calendarioSeccion.HasValue)
+                {
+                    return VolverConMensaje("La sección seleccionada no existe.", null, null, id_calendario, periodo);
+                }
+
+                idCalendario = calendarioSeccion;
+            }
+
+            if (!idCalendario.HasValue)
+            {
+                idCalendario = CalendarioVigente();
+            }
+
+            if (!idCalendario.HasValue)
+            {
+                return VolverConMensaje("No hay un año lectivo vigente. Seleccione el año lectivo.", null, id_seccion, null, periodo);
+            }
+
+            // permisos del personal
+            if (!esEstudiante)
+            {
+                if (!string.IsNullOrEmpty(id_estudiante))
+                {
+                    if (!db.Usuarios.Any(u => u.id_usuario == id_estudiante))
+                    {
+                        return VolverConMensaje("El estudiante seleccionado no existe.", null, id_seccion, id_calendario, periodo);
+                    }
+
+                    if (!BoletinPermisos.PuedeVerEstudiante(db, usuario, id_estudiante, idCalendario.Value))
+                    {
+                        return SinAccesoBoletin();
+                    }
+
+                    if (id_seccion.HasValue &&
+                        BoletinServicio.SeccionDelEstudiante(db, id_estudiante, idCalendario.Value) != id_seccion)
+                    {
+                        return VolverConMensaje("El estudiante no pertenece a la sección seleccionada.", null, id_seccion, id_calendario, periodo);
+                    }
+                }
+                else if (id_seccion.HasValue)
+                {
+                    if (!BoletinPermisos.PuedeVerSeccion(db, usuario, id_seccion.Value))
+                    {
+                        return SinAccesoBoletin();
+                    }
+                }
+            }
+
+            //datos obligatorios
+            var faltantes = new List<string>();
+
+            if (string.IsNullOrWhiteSpace(periodo) || !BoletinServicio.Periodos.Contains(periodo))
+            {
+                faltantes.Add("Seleccione el período.");
+            }
+
+            if (formato != "PDF" && formato != "Excel")
+            {
+                faltantes.Add("Seleccione el formato (PDF o Excel).");
+            }
+
+            if (!esEstudiante && string.IsNullOrEmpty(id_estudiante) && !id_seccion.HasValue)
+            {
+                faltantes.Add("Seleccione un estudiante o una sección.");
+            }
+
+            if (faltantes.Any())
+            {
+                return VolverConMensaje(string.Join(" ", faltantes), id_estudiante, id_seccion, id_calendario, periodo);
+            }
+
+            bool pdf = formato == "PDF";
+            byte[] contenido;
+            string nombreArchivo;
+            string error;
+
+            if (!string.IsNullOrEmpty(id_estudiante))
+            {
+                // boletín de un estudiante
+                BoletinDto boletin = BoletinServicio.ConstruirEstudiante(db, id_estudiante, idCalendario.Value, periodo, out error);
+
+                if (boletin == null)
+                {
+                    return VolverConMensaje(error, id_estudiante, id_seccion, id_calendario, periodo);
+                }
+
+                contenido = pdf
+                    ? BoletinExportador.ToPdf(new List<BoletinDto> { boletin })
+                    : BoletinExportador.ToExcelEstudiante(boletin);
+
+                nombreArchivo = "Boletin_" + NombreSeguro(boletin.identificacion) + "_" + NombreSeguro(periodo);
+            }
+            else
+            {
+                // boletines de toda la sección
+                List<BoletinDto> boletines = BoletinServicio.ConstruirSeccion(db, id_seccion.Value, periodo, out error);
+
+                if (boletines == null)
+                {
+                    return VolverConMensaje(error, null, id_seccion, id_calendario, periodo);
+                }
+
+                contenido = pdf ? BoletinExportador.ToPdf(boletines) : BoletinExportador.ToExcelSeccion(boletines);
+                nombreArchivo = "Boletines_" + NombreSeguro(boletines[0].seccion) + "_" + NombreSeguro(periodo);
+            }
+
+            string mime = pdf
+                ? "application/pdf"
+                : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+            return File(contenido, mime, nombreArchivo + (pdf ? ".pdf" : ".xlsx"));
+        }
+
+        // Vuelve a la consulta con el mensaje y los mismos filtros
+        private ActionResult VolverConMensaje(string mensaje, string id_estudiante, int? id_seccion, int? id_calendario, string periodo)
+        {
+            TempData["MensajeError"] = mensaje;
+            return RedirectToAction("Index", new { id_estudiante, id_seccion, id_calendario, periodo });
+        }
+
+        private ActionResult SinAccesoBoletin()
+        {
+            TempData["MensajeError"] = "No tiene acceso a este boletín.";
+            return RedirectToAction("Index");
+        }
+
+        private int? CalendarioVigente()
+        {
+            DateTime hoy = DateTime.Today;
+
+            return db.Calendarios
+                .Where(c => c.fecha_inicio <= hoy && c.fecha_fin >= hoy)
+                .Select(c => (int?)c.id_calendario).FirstOrDefault();
+        }
+
+        private static bool EsAdministradorODirector(UsuarioDto usuario)
+        {
+            return RolesSistema.Es(usuario, RolesSistema.Administrador) || RolesSistema.Es(usuario, RolesSistema.Director);
+        }
+
+        private static string NombreSeguro(string texto)
+        {
+            return Regex.Replace(texto ?? "", "[^A-Za-z0-9_-]", "_");
+        }
+        // ========================================
         // DETALLE DE CALIFICACIÓN
         // ========================================
 
@@ -555,8 +751,8 @@ namespace EduNexus.UI.Controllers
             // ADMINISTRADOR
             // ========================================
 
-            if (RolesSistema.Es(
-                usuario, RolesSistema.Administrador))
+            if (EsAdministradorODirector
+                (usuario))
             {
                 return consulta;
             }
@@ -648,8 +844,8 @@ namespace EduNexus.UI.Controllers
             // ADMINISTRADOR
             // ========================================
 
-            if (RolesSistema.Es(
-                usuario, RolesSistema.Administrador))
+            if (EsAdministradorODirector
+                (usuario))
             {
                 idsEstudiantes =
                     db.SeccionesEstudiantes

@@ -30,13 +30,16 @@
     bool esEncargado = RolesSistema.Es(
         usuarioSesion, RolesSistema.Padre);
 
+    bool puedeBoletin = estaAutenticado && RolesSistema.Es(usuarioSesion,
+    RolesSistema.Administrador, RolesSistema.Director, RolesSistema.Docente, RolesSistema.Estudiante);
+
     // Aula virtual.
 
     bool veAulaVirtual =
-        esAdministrador ||
-        esDirector ||
-        esDocente ||
-        esEstudiante;
+esAdministrador ||
+esDirector ||
+esDocente ||
+esEstudiante;
 
     // RHOR-09-006 y 007: Mi horario.
 
@@ -72,6 +75,7 @@
     bool veConsultaNotas =
         esAdministrador ||
         esDocente ||
+        esDirector ||
         esEstudiante ||
         esEncargado;
 
@@ -386,7 +390,7 @@
                         }
 
                         @* RASI-10-004:
-                           REVISIÓN DE JUSTIFICACIONES *@
+            REVISIÓN DE JUSTIFICACIONES *@
 
                         if (veJustificaciones)
                         {
@@ -410,9 +414,9 @@
                         }
 
                         @* ==========================================
-                           REGISTRO, CONSULTA Y MODIFICACIÓN DE NOTAS
-                           MENÚ DEL DOCENTE
-                           ========================================== *@
+            REGISTRO, CONSULTA Y MODIFICACIÓN DE NOTAS
+            MENÚ DEL DOCENTE
+            ========================================== *@
 
                         if (veCalificaciones)
                         {
@@ -677,7 +681,7 @@
                                     </li>
 
                                     @* RASI-10-005:
-                                       REPORTES MENSUALES DE ASISTENCIA *@
+                        REPORTES MENSUALES DE ASISTENCIA *@
 
                                     @if (veReportesAsistencia)
                                     {
@@ -711,9 +715,9 @@
                             </li>
 
                             @* ======================================
-                               VISUALIZAR NOTAS
-                               MENÚ DEL ADMINISTRADOR
-                               ====================================== *@
+                VISUALIZAR NOTAS
+                MENÚ DEL ADMINISTRADOR
+                ====================================== *@
 
                             if (veConsultaNotas && !esDocente)
                             {
@@ -797,10 +801,10 @@
                         }
 
                         @* ==========================================
-                           RJT-11-002:
-                           REGISTRO DE SALIDAS DE ESTUDIANTES
-                           ADMINISTRADOR Y DIRECTOR
-                           ========================================== *@
+            RJT-11-002:
+            REGISTRO DE SALIDAS DE ESTUDIANTES
+            ADMINISTRADOR Y DIRECTOR
+            ========================================== *@
 
                         if (veSalidasEstudiantes)
                         {
@@ -881,9 +885,9 @@
                         }
 
                         @* ==========================================
-                           VISUALIZAR NOTAS
-                           MENÚ DEL ESTUDIANTE
-                           ========================================== *@
+            VISUALIZAR NOTAS
+            MENÚ DEL ESTUDIANTE
+            ========================================== *@
 
                         if (esEstudiante &&
                             veConsultaNotas &&
@@ -926,9 +930,9 @@
                         }
 
                         @* ==========================================
-                           VISUALIZAR NOTAS
-                           MENÚ DEL PADRE DE FAMILIA
-                           ========================================== *@
+            VISUALIZAR NOTAS
+            MENÚ DEL PADRE DE FAMILIA
+            ========================================== *@
 
                         if (esEncargado &&
                             veConsultaNotas &&
@@ -953,7 +957,7 @@
                         }
 
                         @* RASI-10-004:
-                           NOTIFICACIONES DEL PADRE DE FAMILIA *@
+            NOTIFICACIONES DEL PADRE DE FAMILIA *@
 
                         if (veNotificaciones)
                         {
@@ -974,9 +978,9 @@
                         }
 
                         @* ==========================================
-                           RJT-11-001:
-                           JUSTIFICACIONES DEL PADRE DE FAMILIA
-                           ========================================== *@
+            RJT-11-001:
+            JUSTIFICACIONES DEL PADRE DE FAMILIA
+            ========================================== *@
 
                         if (veEnviarJustificacion ||
                             veHistorialJustificaciones)

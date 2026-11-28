@@ -1,4 +1,4 @@
-using EduNexus.Abstracciones.ModelosParaUI.Notas;
+﻿using EduNexus.Abstracciones.ModelosParaUI.Notas;
 using EduNexus.Abstracciones.ModelosParaUI.Usuarios;
 using EduNexus.UI.Models;
 using EduNexus.UI.Models.Identity;

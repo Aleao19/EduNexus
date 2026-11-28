@@ -1,26 +1,52 @@
 (function () {
     var grupo = document.getElementById('filtrosAsignaciones');
+    var buscador = document.getElementById('buscarAsignacion');
     var sinResultados = document.getElementById('sinResultadosAsignaciones');
-    if (!grupo || !sinResultados) { return; }
+    var tarjetas = document.querySelectorAll('.tarjeta-asignacion');
 
-    grupo.querySelectorAll('button[data-filtro]').forEach(function (boton) {
-        boton.addEventListener('click', function () {
-            var filtro = boton.getAttribute('data-filtro');
+    if (!tarjetas.length) { return; }
 
-            grupo.querySelectorAll('button').forEach(function (b) {
-                b.classList.remove('active');
-            });
-            boton.classList.add('active');
+    var filtroEstado = 'todas';
 
-            var visibles = 0;
-            document.querySelectorAll('.tarjeta-asignacion').forEach(function (tarjeta) {
-                var estado = tarjeta.getAttribute('data-estado') || '';
-                var mostrar = filtro === 'todas' || estado.indexOf(filtro) === 0;
-                tarjeta.style.display = mostrar ? '' : 'none';
-                if (mostrar) { visibles++; }
-            });
+    function aplicarFiltros() {
+        var texto = buscador ? (buscador.value || '').trim().toLowerCase() : '';
+        var visibles = 0;
 
-            sinResultados.style.display = visibles === 0 ? '' : 'none';
+        tarjetas.forEach(function (tarjeta) {
+            var estado = (tarjeta.getAttribute('data-estado') || '').toLowerCase();
+            var nombre = (tarjeta.getAttribute('data-nombre') || '').toLowerCase();
+            var descripcion = (tarjeta.getAttribute('data-descripcion') || '').toLowerCase();
+
+            var coincideEstado = filtroEstado === 'todas' || estado.indexOf(filtroEstado) === 0;
+            var coincideTexto = texto === '' || nombre.indexOf(texto) !== -1 || descripcion.indexOf(texto) !== -1;
+
+            var mostrar = coincideEstado && coincideTexto;
+            tarjeta.classList.toggle('d-none', !mostrar);
+            if (mostrar) { visibles++; }
         });
-    });
+
+        if (sinResultados) {
+            sinResultados.classList.toggle('d-none', visibles > 0);
+        }
+    }
+
+    if (grupo) {
+        grupo.querySelectorAll('button[data-filtro]').forEach(function (boton) {
+            boton.addEventListener('click', function () {
+                filtroEstado = boton.getAttribute('data-filtro') || 'todas';
+
+                grupo.querySelectorAll('button').forEach(function (b) {
+                    b.classList.remove('active');
+                });
+                boton.classList.add('active');
+
+                aplicarFiltros();
+            });
+        });
+    }
+
+    if (buscador) {
+        buscador.addEventListener('input', aplicarFiltros);
+        buscador.addEventListener('search', aplicarFiltros);
+    }
 })();

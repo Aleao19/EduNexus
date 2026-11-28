@@ -1,4 +1,5 @@
 ﻿using EduNexus.Abstracciones.ModelosParaUI.Asignaciones;
+using EduNexus.Abstracciones.ModelosParaUI.ExpedienteAcademico;
 using EduNexus.Abstracciones.ModelosParaUI.Materiales;
 using EduNexus.Abstracciones.ModelosParaUI.Materias;
 using EduNexus.Abstracciones.ModelosParaUI.Usuarios;
@@ -12,6 +13,15 @@ using System.Web.Mvc;
 
 namespace EduNexus.UI.Controllers
 {
+    public class RecordatorioClaseVm
+    {
+        public string titulo { get; set; }
+        public DateTime? fecha_cierre { get; set; }
+        public string detalle { get; set; }
+        public string etiqueta_urgencia { get; set; }
+        public bool es_urgente { get; set; }
+    }
+
     // Aula virtual: Docente (sus clases), Estudiante (las de sus secciones),
     // Administrador y Director (todas, solo consulta).
     [AutorizarRoles(RolesSistema.Administrador, RolesSistema.Director, RolesSistema.Docente, RolesSistema.Estudiante)]
@@ -114,23 +124,29 @@ namespace EduNexus.UI.Controllers
         {
             var usuario = Session[AutorizarAdministradorAttribute.ClaveSesion] as UsuarioDto;
 
+            // RAV-12-007 Escenario 2 (Validación): parámetros inválidos
+            if (!id.HasValue || id.Value <= 0 || (seccion.HasValue && seccion.Value <= 0))
+            {
+                TempData["Error"] = "Los parámetros de consulta de la materia no son válidos.";
+                return RedirectToAction("AulaVirtual");
+            }
+
             using (var db = new EduNexusDbContext())
             {
-                SeccionMateriaEntity clase = id.HasValue
-                    ? ObtenerClasesVisibles(db, usuario).FirstOrDefault(c =>
-                        c.fk_id_materia == id.Value && (!seccion.HasValue || c.fk_id_seccion == seccion.Value))
-                    : null;
+                SeccionMateriaEntity clase = ObtenerClasesVisibles(db, usuario).FirstOrDefault(c =>
+                    c.fk_id_materia == id.Value && (!seccion.HasValue || c.fk_id_seccion == seccion.Value));
 
-                // RAV-12-005 escenario 5: acceso restringido
+                // RAV-12-005 / RAV-12-007 Escenario 2 y 3: acceso restringido
                 if (clase == null)
                 {
-                    TempData["Error"] = "No tiene acceso a esta materia.";
+                    TempData["Error"] = "No tiene acceso a esta materia o la sección indicada no corresponde.";
                     return RedirectToAction("AulaVirtual");
                 }
 
                 int idSeccion = clase.fk_id_seccion;
                 int idMateria = clase.fk_id_materia;
                 bool esEstudiante = RolesSistema.Es(usuario, RolesSistema.Estudiante);
+                DateTime ahora = DateTime.Now;
 
                 MateriaEntity materia = db.Materias.FirstOrDefault(m => m.id_materia == idMateria);
                 string etiquetaSeccion;
@@ -154,10 +170,12 @@ namespace EduNexus.UI.Controllers
 
                 if (esEstudiante)
                 {
-                    // Estudiante: solo sus filas
+                    // RAV-12-007 Escenario 3 (Regla de negocio):
+                    // El estudiante solo consulta sus propias asignaciones cuya fecha de apertura ya inició.
                     string idUsuario = usuario.id_usuario;
                     registros = filas
-                        .Where(a => a.fk_id_usuario == idUsuario)
+                        .Where(a => a.fk_id_usuario == idUsuario
+                                 && (!a.fecha_apertura.HasValue || a.fecha_apertura.Value <= ahora))
                         .OrderByDescending(a => a.fecha_apertura ?? DateTime.MinValue)
                         .ThenBy(a => a.nombre)
                         .ToList();
@@ -186,17 +204,38 @@ namespace EduNexus.UI.Controllers
                     }
                 }
 
-                List<AsignacionesDto> asignaciones = registros.Select(a => new AsignacionesDto
+                List<AsignacionesDto> asignaciones = registros.Select(a =>
                 {
-                    id_asignacion = a.id_asignacion,
-                    nombre = a.nombre,
-                    descripcion = a.descripcion,
-                    porcentaje_nota = (float)a.porcentaje_nota,
-                    calificacion = (float)a.calificacion,
-                    estado = esEstudiante ? AsignacionesController.EstadoVisible(a) : "Publicada",
-                    fechaDeApertura = a.fecha_apertura ?? DateTime.MinValue,
-                    fechaDeCierre = a.fecha_cierre ?? DateTime.MinValue,
-                    fechaDeEntrega = a.fecha_entrega ?? DateTime.MinValue
+                    string estadoCalculado;
+                    if (esEstudiante)
+                    {
+                        estadoCalculado = AsignacionesController.EstadoVisible(a);
+                    }
+                    else if (a.fecha_apertura.HasValue && a.fecha_apertura.Value > ahora)
+                    {
+                        estadoCalculado = "Programada";
+                    }
+                    else if (a.fecha_cierre.HasValue && a.fecha_cierre.Value < ahora)
+                    {
+                        estadoCalculado = "Cerrada";
+                    }
+                    else
+                    {
+                        estadoCalculado = "Abierta";
+                    }
+
+                    return new AsignacionesDto
+                    {
+                        id_asignacion = a.id_asignacion,
+                        nombre = a.nombre,
+                        descripcion = a.descripcion,
+                        porcentaje_nota = (float)a.porcentaje_nota,
+                        calificacion = (float)a.calificacion,
+                        estado = estadoCalculado,
+                        fechaDeApertura = a.fecha_apertura ?? DateTime.MinValue,
+                        fechaDeCierre = a.fecha_cierre ?? DateTime.MinValue,
+                        fechaDeEntrega = a.fecha_entrega ?? DateTime.MinValue
+                    };
                 }).ToList();
 
                 // RAV-12-004 escenario 5: promedio con las notas registradas
@@ -205,7 +244,28 @@ namespace EduNexus.UI.Controllers
                     ? filas.Where(a => a.fk_id_usuario == usuario.id_usuario)
                     : filas;
                 List<AsignacionEntity> conNota = paraPromedio.Where(a => AsignacionesController.EsCalificada(a)).ToList();
-                ViewBag.PromedioClase = conNota.Any() ? (double?)conNota.Average(a => (double)a.calificacion) : null;
+                double? promedioActual = conNota.Any() ? (double?)conNota.Average(a => (double)a.calificacion) : null;
+                ViewBag.PromedioClase = promedioActual;
+
+                // RAV-12-010: nivel de rendimiento a partir de asignaciones calificadas
+                string nivelRendimiento;
+                if (!promedioActual.HasValue)
+                {
+                    nivelRendimiento = "Sin calificaciones";
+                }
+                else if (promedioActual.Value >= 80)
+                {
+                    nivelRendimiento = "Alto";
+                }
+                else if (promedioActual.Value >= 70)
+                {
+                    nivelRendimiento = "Aceptable";
+                }
+                else
+                {
+                    nivelRendimiento = "En riesgo";
+                }
+                ViewBag.NivelRendimiento = nivelRendimiento;
 
                 ViewBag.IdMateria = idMateria;
                 ViewBag.IdSeccion = idSeccion;
@@ -218,6 +278,122 @@ namespace EduNexus.UI.Controllers
                     .Select(u => HorarioServicio.NombreCompleto(u))
                     .OrderBy(n => n)
                     .ToList();
+
+                // RAV-12-011: adecuaciones activas visibles en el contexto de la clase
+                var adecuacionesClase = new List<CasoApoyoDto>();
+                if (esEstudiante)
+                {
+                    adecuacionesClase = ExpedienteAcademicoController
+                        .CasosDeAdecuacion(db, usuario.id_usuario)
+                        .Where(c => string.Equals(c.estado, "Activa", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+                }
+                else if (idsEstudiantes.Any())
+                {
+                    adecuacionesClase = db.AdecuacionesEstudiantes
+                        .Where(a => idsEstudiantes.Contains(a.fk_id_usuario) && a.estado == "Activa")
+                        .Select(a => a.fk_id_usuario)
+                        .Distinct()
+                        .ToList()
+                        .SelectMany(idEst => ExpedienteAcademicoController.CasosDeAdecuacion(db, idEst)
+                            .Where(c => string.Equals(c.estado, "Activa", StringComparison.OrdinalIgnoreCase)))
+                        .OrderBy(c => c.estudiante)
+                        .ThenByDescending(c => c.fecha_registro)
+                        .ToList();
+                }
+                ViewBag.AdecuacionesClase = adecuacionesClase;
+
+                // RAV-12-012: notificaciones visibles en el contexto de la clase/usuario
+                var idsAsistenciasClase = db.Asistencias
+                    .Where(a => a.fk_id_seccion == idSeccion && a.fk_id_materia == idMateria)
+                    .Select(a => a.id_asistencia)
+                    .ToList();
+
+                List<NotificacionEntity> notificacionesClase;
+                if (esEstudiante)
+                {
+                    notificacionesClase = db.Notificaciones
+                        .Where(n => n.fk_id_estudiante == usuario.id_usuario
+                                 && idsAsistenciasClase.Contains(n.fk_id_asistencia))
+                        .OrderBy(n => n.leida)
+                        .ThenByDescending(n => n.fecha_creacion)
+                        .Take(10)
+                        .ToList();
+                }
+                else
+                {
+                    notificacionesClase = db.Notificaciones
+                        .Where(n => idsAsistenciasClase.Contains(n.fk_id_asistencia)
+                                 || (idsEstudiantes.Any() && idsEstudiantes.Contains(n.fk_id_estudiante)))
+                        .OrderBy(n => n.leida)
+                        .ThenByDescending(n => n.fecha_creacion)
+                        .Take(10)
+                        .ToList();
+                }
+                ViewBag.NotificacionesClase = notificacionesClase;
+
+                // RAV-12-013: recordatorios de asignaciones próximas a vencer o abiertas en la clase
+                var recordatoriosClase = new List<RecordatorioClaseVm>();
+                if (esEstudiante)
+                {
+                    var pendientesEstudiante = filas
+                        .Where(a => a.fk_id_usuario == usuario.id_usuario
+                                 && (!a.fecha_apertura.HasValue || a.fecha_apertura.Value <= ahora)
+                                 && !AsignacionesController.HayEntrega(a))
+                        .OrderBy(a => a.fecha_cierre ?? DateTime.MaxValue)
+                        .ThenBy(a => a.nombre)
+                        .Take(8)
+                        .ToList();
+
+                    foreach (var a in pendientesEstudiante)
+                    {
+                        bool vencida = a.fecha_cierre.HasValue && a.fecha_cierre.Value < ahora;
+                        bool cierraPronto = a.fecha_cierre.HasValue && !vencida && (a.fecha_cierre.Value - ahora).TotalHours <= 72;
+
+                        recordatoriosClase.Add(new RecordatorioClaseVm
+                        {
+                            titulo = a.nombre,
+                            fecha_cierre = a.fecha_cierre,
+                            detalle = vencida
+                                ? "Entrega pendiente con fecha de cierre vencida."
+                                : (cierraPronto ? "Cierra en menos de 72 horas." : "Asignación abierta pendiente de entrega."),
+                            etiqueta_urgencia = vencida ? "Vencida" : (cierraPronto ? "Próxima" : "Pendiente"),
+                            es_urgente = vencida || cierraPronto
+                        });
+                    }
+                }
+                else
+                {
+                    var gruposActivos = filas
+                        .GroupBy(a => !string.IsNullOrEmpty(a.id_grupo) ? a.id_grupo : "n:" + a.nombre)
+                        .Select(g => new
+                        {
+                            representante = g.First(),
+                            pendientesEntrega = g.Count(x => !AsignacionesController.HayEntrega(x))
+                        })
+                        .Where(x => x.pendientesEntrega > 0
+                                 && (!x.representante.fecha_cierre.HasValue || x.representante.fecha_cierre.Value >= ahora.AddDays(-1)))
+                        .OrderBy(x => x.representante.fecha_cierre ?? DateTime.MaxValue)
+                        .ThenBy(x => x.representante.nombre)
+                        .Take(8)
+                        .ToList();
+
+                    foreach (var item in gruposActivos)
+                    {
+                        DateTime? cierre = item.representante.fecha_cierre;
+                        bool cierraPronto = cierre.HasValue && cierre.Value >= ahora && (cierre.Value - ahora).TotalHours <= 72;
+
+                        recordatoriosClase.Add(new RecordatorioClaseVm
+                        {
+                            titulo = item.representante.nombre,
+                            fecha_cierre = cierre,
+                            detalle = "Faltan " + item.pendientesEntrega + " entrega(s) por registrar.",
+                            etiqueta_urgencia = cierraPronto ? "Cierra pronto" : "Seguimiento",
+                            es_urgente = cierraPronto
+                        });
+                    }
+                }
+                ViewBag.RecordatoriosClase = recordatoriosClase;
 
                 // Material publicado de la clase
                 List<MaterialClaseEntity> materiales = db.MaterialesClase
@@ -250,6 +426,7 @@ namespace EduNexus.UI.Controllers
                 return View(asignaciones);
             }
         }
+
         // RAV-12-001: publicar material (archivo o enlace) en la clase
         [HttpPost]
         [ValidateAntiForgeryToken]
