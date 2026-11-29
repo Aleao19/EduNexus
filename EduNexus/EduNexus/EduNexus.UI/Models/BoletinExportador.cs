@@ -35,10 +35,10 @@ namespace EduNexus.UI.Models
         {
             var notas = new List<string>();
 
-            if (b.materias.Any(m => m.estado == "Provisional"))
+            if (b.materias.Any(m => m.tareas.HasValue && m.cantidadTareas < BoletinServicio.TareasMinimas))
             {
-                notas.Add("Provisional: la materia tiene menos de " + BoletinServicio.TareasMinimas
-                    + " tareas calificadas en el período. El componente Tareas está incompleto y la nota final puede cambiar.");
+                notas.Add("Tareas incompleto: se requieren al menos " + BoletinServicio.TareasMinimas
+                    + " tareas calificadas en el período. Si la materia está como Provisional, su nota final puede cambiar.");
             }
 
             if (b.materias.Any(m => m.estado == "Pendiente"))
@@ -136,148 +136,173 @@ namespace EduNexus.UI.Models
 
         // ===================== Excel =====================
 
-        // Un estudiante: una fila por materia y una columna por componente
-        public static byte[] ToExcelEstudiante(BoletinDto b)
+        // Un estudiante: una hoja por período, una fila por materia y una columna por componente
+        public static byte[] ToExcelEstudiante(List<BoletinDto> boletines)
         {
             using (var libro = new XLWorkbook())
             {
-                IXLWorksheet hoja = libro.Worksheets.Add("Boletín");
-                int fila = 1;
-
-                hoja.Cell(fila, 1).Value = b.institucion;
-                hoja.Cell(fila, 1).Style.Font.Bold = true;
-                hoja.Cell(fila, 1).Style.Font.FontSize = 14;
-                fila++;
-
-                hoja.Cell(fila, 1).Value = "Boletín de calificaciones";
-                fila++;
-
-                string[,] datos =
+                foreach (BoletinDto b in boletines)
                 {
-                    { "Estudiante", b.estudiante },
-                    { "Identificación", b.identificacion },
-                    { "Grado", b.grado },
-                    { "Sección", b.seccion },
-                    { "Período", b.periodo + " (año lectivo " + b.anioLectivo + ")" },
-                    { "Fecha de emisión", b.fechaEmision.ToString("dd/MM/yyyy") }
-                };
-
-                for (int i = 0; i < datos.GetLength(0); i++)
-                {
-                    hoja.Cell(fila, 1).Value = datos[i, 0];
-                    hoja.Cell(fila, 1).Style.Font.Bold = true;
-                    hoja.Cell(fila, 2).Value = datos[i, 1];
-                    fila++;
+                    AgregarHojaEstudiante(libro, b);
                 }
 
-                fila++;
-                for (int c = 0; c < Encabezados.Length; c++)
-                {
-                    hoja.Cell(fila, c + 1).Value = Encabezados[c];
-                    hoja.Cell(fila, c + 1).Style.Font.Bold = true;
-                }
-                fila++;
-
-                foreach (BoletinMateriaDto m in b.materias)
-                {
-                    hoja.Cell(fila, 1).Value = m.materia;
-                    PonerNumero(hoja.Cell(fila, 2), m.trabajoCotidiano, "—");
-                    PonerNumero(hoja.Cell(fila, 3), m.examenes, "—");
-
-                    if (m.tareas.HasValue && m.cantidadTareas >= BoletinServicio.TareasMinimas)
-                    {
-                        PonerNumero(hoja.Cell(fila, 4), m.tareas, "—");
-                    }
-                    else
-                    {
-                        hoja.Cell(fila, 4).Value = TextoTareas(m);
-                    }
-
-                    PonerNumero(hoja.Cell(fila, 5), m.asistencia, "—");
-                    PonerNumero(hoja.Cell(fila, 6), m.notaFinal, "Pendiente");
-                    hoja.Cell(fila, 7).Value = m.estado;
-                    fila++;
-                }
-
-                hoja.Cell(fila, 1).Value = "Promedio general";
-                hoja.Cell(fila, 1).Style.Font.Bold = true;
-                PonerNumero(hoja.Cell(fila, 6), b.promedioGeneral, "—");
-                hoja.Cell(fila, 6).Style.Font.Bold = true;
-                fila += 2;
-
-                foreach (string nota in NotasAlPie(b))
-                {
-                    hoja.Cell(fila, 1).Value = nota;
-                    hoja.Cell(fila, 1).Style.Font.Italic = true;
-                    fila++;
-                }
-
-                hoja.Columns().AdjustToContents();
                 return Guardar(libro);
             }
         }
 
-        // Sección: un solo libro, una fila por estudiante y las notas finales por materia
-        public static byte[] ToExcelSeccion(List<BoletinDto> boletines)
+        // Sección: una hoja por período, una fila por estudiante y las notas finales por materia
+        public static byte[] ToExcelSeccion(List<List<BoletinDto>> porPeriodo)
         {
             using (var libro = new XLWorkbook())
             {
-                IXLWorksheet hoja = libro.Worksheets.Add("Boletines");
-                BoletinDto primero = boletines[0];
-                List<BoletinMateriaDto> materias = primero.materias;
-                int fila = 1;
-
-                hoja.Cell(fila, 1).Value = primero.institucion;
-                hoja.Cell(fila, 1).Style.Font.Bold = true;
-                hoja.Cell(fila, 1).Style.Font.FontSize = 14;
-                fila++;
-
-                hoja.Cell(fila, 1).Value = "Boletines - " + primero.grado + ", sección " + primero.seccion;
-                fila++;
-                hoja.Cell(fila, 1).Value = "Período: " + primero.periodo + " (año lectivo " + primero.anioLectivo + ")";
-                fila++;
-                hoja.Cell(fila, 1).Value = "Fecha de emisión: " + primero.fechaEmision.ToString("dd/MM/yyyy");
-                fila += 2;
-
-                hoja.Cell(fila, 1).Value = "Estudiante";
-                hoja.Cell(fila, 2).Value = "Identificación";
-                for (int i = 0; i < materias.Count; i++)
+                foreach (List<BoletinDto> boletines in porPeriodo)
                 {
-                    hoja.Cell(fila, 3 + i).Value = materias[i].materia;
-                }
-                hoja.Cell(fila, 3 + materias.Count).Value = "Promedio general";
-                hoja.Range(fila, 1, fila, 3 + materias.Count).Style.Font.Bold = true;
-                fila++;
-
-                foreach (BoletinDto b in boletines)
-                {
-                    hoja.Cell(fila, 1).Value = b.estudiante;
-                    hoja.Cell(fila, 2).Value = b.identificacion;
-
-                    for (int i = 0; i < b.materias.Count; i++)
-                    {
-                        IXLCell celda = hoja.Cell(fila, 3 + i);
-                        PonerNumero(celda, b.materias[i].notaFinal, "Pendiente");
-
-                        if (b.materias[i].estado == "Provisional")
-                        {
-                            celda.Style.Fill.BackgroundColor = XLColor.LightYellow;
-                        }
-                    }
-
-                    PonerNumero(hoja.Cell(fila, 3 + b.materias.Count), b.promedioGeneral, "—");
-                    fila++;
+                    AgregarHojaSeccion(libro, boletines);
                 }
 
-                fila++;
-                hoja.Cell(fila, 1).Value = "Celdas en amarillo: nota provisional (menos de " + BoletinServicio.TareasMinimas + " tareas calificadas).";
-                fila++;
-                hoja.Cell(fila, 1).Value = "Pendiente: al menos un componente sin notas registradas en el período.";
-                hoja.Range(fila - 1, 1, fila, 1).Style.Font.Italic = true;
-
-                hoja.Columns().AdjustToContents();
                 return Guardar(libro);
             }
+        }
+
+        private static string NombreHoja(string periodo)
+        {
+            string nombre = periodo ?? "Boletín";
+            return nombre.Length > 31 ? nombre.Substring(0, 31) : nombre;
+        }
+
+        private static void AgregarHojaEstudiante(XLWorkbook libro, BoletinDto b)
+        {
+            IXLWorksheet hoja = libro.Worksheets.Add(NombreHoja(b.periodo));
+            int fila = 1;
+
+            hoja.Cell(fila, 1).Value = b.institucion;
+            hoja.Cell(fila, 1).Style.Font.Bold = true;
+            hoja.Cell(fila, 1).Style.Font.FontSize = 14;
+            fila++;
+
+            hoja.Cell(fila, 1).Value = "Boletín de calificaciones";
+            fila++;
+
+            string[,] datos =
+            {
+                { "Estudiante", b.estudiante },
+                { "Identificación", b.identificacion },
+                { "Grado", b.grado },
+                { "Sección", b.seccion },
+                { "Período", b.periodo + " (año lectivo " + b.anioLectivo + ")" },
+                { "Fecha de emisión", b.fechaEmision.ToString("dd/MM/yyyy") }
+            };
+
+            for (int i = 0; i < datos.GetLength(0); i++)
+            {
+                hoja.Cell(fila, 1).Value = datos[i, 0];
+                hoja.Cell(fila, 1).Style.Font.Bold = true;
+                hoja.Cell(fila, 2).Value = datos[i, 1];
+                fila++;
+            }
+
+            fila++;
+            for (int c = 0; c < Encabezados.Length; c++)
+            {
+                hoja.Cell(fila, c + 1).Value = Encabezados[c];
+                hoja.Cell(fila, c + 1).Style.Font.Bold = true;
+            }
+            fila++;
+
+            foreach (BoletinMateriaDto m in b.materias)
+            {
+                hoja.Cell(fila, 1).Value = m.materia;
+                PonerNumero(hoja.Cell(fila, 2), m.trabajoCotidiano, "—");
+                PonerNumero(hoja.Cell(fila, 3), m.examenes, "—");
+
+                if (m.tareas.HasValue && m.cantidadTareas >= BoletinServicio.TareasMinimas)
+                {
+                    PonerNumero(hoja.Cell(fila, 4), m.tareas, "—");
+                }
+                else
+                {
+                    hoja.Cell(fila, 4).Value = TextoTareas(m);
+                }
+
+                PonerNumero(hoja.Cell(fila, 5), m.asistencia, "—");
+                PonerNumero(hoja.Cell(fila, 6), m.notaFinal, "Pendiente");
+                hoja.Cell(fila, 7).Value = m.estado;
+                fila++;
+            }
+
+            hoja.Cell(fila, 1).Value = "Promedio general";
+            hoja.Cell(fila, 1).Style.Font.Bold = true;
+            PonerNumero(hoja.Cell(fila, 6), b.promedioGeneral, "—");
+            hoja.Cell(fila, 6).Style.Font.Bold = true;
+            fila += 2;
+
+            foreach (string nota in NotasAlPie(b))
+            {
+                hoja.Cell(fila, 1).Value = nota;
+                hoja.Cell(fila, 1).Style.Font.Italic = true;
+                fila++;
+            }
+
+            hoja.Columns().AdjustToContents();
+        }
+
+        private static void AgregarHojaSeccion(XLWorkbook libro, List<BoletinDto> boletines)
+        {
+            BoletinDto primero = boletines[0];
+            List<BoletinMateriaDto> materias = primero.materias;
+
+            IXLWorksheet hoja = libro.Worksheets.Add(NombreHoja(primero.periodo));
+            int fila = 1;
+
+            hoja.Cell(fila, 1).Value = primero.institucion;
+            hoja.Cell(fila, 1).Style.Font.Bold = true;
+            hoja.Cell(fila, 1).Style.Font.FontSize = 14;
+            fila++;
+
+            hoja.Cell(fila, 1).Value = "Boletines - " + primero.grado + ", sección " + primero.seccion;
+            fila++;
+            hoja.Cell(fila, 1).Value = "Período: " + primero.periodo + " (año lectivo " + primero.anioLectivo + ")";
+            fila++;
+            hoja.Cell(fila, 1).Value = "Fecha de emisión: " + primero.fechaEmision.ToString("dd/MM/yyyy");
+            fila += 2;
+
+            hoja.Cell(fila, 1).Value = "Estudiante";
+            hoja.Cell(fila, 2).Value = "Identificación";
+            for (int i = 0; i < materias.Count; i++)
+            {
+                hoja.Cell(fila, 3 + i).Value = materias[i].materia;
+            }
+            hoja.Cell(fila, 3 + materias.Count).Value = "Promedio general";
+            hoja.Range(fila, 1, fila, 3 + materias.Count).Style.Font.Bold = true;
+            fila++;
+
+            foreach (BoletinDto b in boletines)
+            {
+                hoja.Cell(fila, 1).Value = b.estudiante;
+                hoja.Cell(fila, 2).Value = b.identificacion;
+
+                for (int i = 0; i < b.materias.Count; i++)
+                {
+                    IXLCell celda = hoja.Cell(fila, 3 + i);
+                    PonerNumero(celda, b.materias[i].notaFinal, "Pendiente");
+
+                    if (b.materias[i].estado == "Provisional")
+                    {
+                        celda.Style.Fill.BackgroundColor = XLColor.LightYellow;
+                    }
+                }
+
+                PonerNumero(hoja.Cell(fila, 3 + b.materias.Count), b.promedioGeneral, "—");
+                fila++;
+            }
+
+            fila++;
+            hoja.Cell(fila, 1).Value = "Celdas en amarillo: nota provisional (menos de " + BoletinServicio.TareasMinimas + " tareas calificadas).";
+            fila++;
+            hoja.Cell(fila, 1).Value = "Pendiente: al menos un componente sin notas registradas en el período.";
+            hoja.Range(fila - 1, 1, fila, 1).Style.Font.Italic = true;
+
+            hoja.Columns().AdjustToContents();
         }
 
         private static void PonerNumero(IXLCell celda, decimal? valor, string textoSiNulo)
