@@ -398,13 +398,6 @@
         new { @class = "validation-summary-errors" }
     )
 
-    @if (TempData["MensajeError"] != null)
-    {
-        <div class="alert alert-danger">
-            @TempData["MensajeError"]
-        </div>
-    }
-
     @if (ViewBag.MensajeInformativo != null)
     {
         <div class="mensaje-info">
