@@ -1,4 +1,4 @@
-﻿@model EduNexus.UI.Controllers.EntregarVm
+﻿@model EduNexus.UI.Models.EntregarVm
 @{
     ViewBag.Title = "Entrega de asignación";
 
@@ -53,6 +53,32 @@
     </div>
 
     <div class="col-lg-5">
+        @if (!string.IsNullOrEmpty(Model.instruccionesNombre))
+        {
+            string extension = System.IO.Path.GetExtension(Model.instruccionesNombre).ToLower();
+            string urlVer = Url.Action("Instrucciones", "Asignaciones", new { id = Model.id_asignacion });
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <h3 class="card-title">Instrucciones</h3>
+
+                    @if (extension == ".pdf")
+                    {
+                        <embed src="@urlVer" type="application/pdf" class="w-100 mb-2" style="height: 420px;" />
+                    }
+                    else if (extension == ".png" || extension == ".jpg" || extension == ".jpeg")
+                    {
+                        <img src="@urlVer" alt="Instrucciones" class="img-fluid mb-2" />
+                    }
+
+                    <a class="btn btn-outline-primary btn-sm text-break"
+                       href="@Url.Action("Instrucciones", "Asignaciones", new { id = Model.id_asignacion, descargar = true })">
+                        Descargar @Model.instruccionesNombre
+                    </a>
+                </div>
+            </div>
+        }
+
         <div class="card shadow-sm">
             <div class="card-body">
                 <h3 class="card-title">Mi entrega</h3>

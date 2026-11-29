@@ -57,7 +57,7 @@ namespace EduNexus.UI.Controllers
         // POST: Asignaciones/CrearAsignacion
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult CrearAsignacion(CrearAsignacionVm modelo)
+        public ActionResult CrearAsignacion(CrearAsignacionVm modelo, HttpPostedFileBase instrucciones)
         {
             var usuario = Session[AutorizarAdministradorAttribute.ClaveSesion] as UsuarioDto;
 
@@ -114,12 +114,47 @@ namespace EduNexus.UI.Controllers
                 if (idsEstudiantes.Count == 0)
                     ModelState.AddModelError("", "La sección no tiene estudiantes asignados.");
 
+                // Archivo de instrucciones (opcional)
+                bool hayArchivo = instrucciones != null && !string.IsNullOrEmpty(instrucciones.FileName);
+                string nombreInstrucciones = null;
+                string extensionInstrucciones = null;
+
+                if (hayArchivo)
+                {
+                    nombreInstrucciones = Path.GetFileName(instrucciones.FileName);
+                    extensionInstrucciones = Path.GetExtension(nombreInstrucciones).ToLowerInvariant();
+
+                    if (!ExtensionesPermitidas.Contains(extensionInstrucciones))
+                        ModelState.AddModelError("instrucciones", "Formato no permitido. Formatos válidos: " + FormatosPermitidos() + ".");
+                    else if (instrucciones.ContentLength == 0)
+                        ModelState.AddModelError("instrucciones", "El archivo está vacío.");
+                    else if (instrucciones.ContentLength > TamanoMaximoMb * 1024 * 1024)
+                        ModelState.AddModelError("instrucciones", "El archivo supera el tamaño máximo de " + TamanoMaximoMb + " MB.");
+
+                    if (nombreInstrucciones.Length > 255)
+                        nombreInstrucciones = nombreInstrucciones.Substring(nombreInstrucciones.Length - 255);
+                }
+
                 if (!ModelState.IsValid)
                 {
                     return View(modelo);
                 }
 
                 string grupo = Guid.NewGuid().ToString();
+
+                // Se guarda una sola copia para todo el grupo
+                string rutaGuardada = null;
+                string rutaCompleta = null;
+
+                if (hayArchivo)
+                {
+                    string carpeta = Server.MapPath("~/App_Data/Instrucciones/" + grupo);
+                    Directory.CreateDirectory(carpeta);
+                    rutaGuardada = Guid.NewGuid().ToString("N") + extensionInstrucciones;
+                    rutaCompleta = Path.Combine(carpeta, rutaGuardada);
+                    instrucciones.SaveAs(rutaCompleta);
+                }
+
                 porcentaje = Math.Round(porcentaje, 2);
 
                 var filas = idsEstudiantes.Select(idEstudiante => new AsignacionEntity
@@ -135,7 +170,9 @@ namespace EduNexus.UI.Controllers
                     fecha_apertura = apertura,
                     fecha_cierre = cierre,
                     id_grupo = grupo,
-                    fk_id_docente = usuario.id_usuario
+                    fk_id_docente = usuario.id_usuario,
+                    instrucciones_nombre = nombreInstrucciones,
+                    instrucciones_ruta = rutaGuardada
                 }).ToList();
 
                 db.Asignaciones.AddRange(filas);
@@ -159,7 +196,15 @@ namespace EduNexus.UI.Controllers
                     fk_id_usuario = usuario.id_usuario
                 });
 
-                db.SaveChanges();
+                try
+                {
+                    db.SaveChanges();
+                }
+                catch
+                {
+                    if (rutaCompleta != null && System.IO.File.Exists(rutaCompleta)) { System.IO.File.Delete(rutaCompleta); }
+                    throw;
+                }
 
                 TempData["Mensaje"] = "La asignación se creó y se publicó para " + idsEstudiantes.Count + " estudiantes.";
             }
@@ -281,6 +326,54 @@ namespace EduNexus.UI.Controllers
             }
 
             return RedirectToAction("Entregar", new { id = id });
+        }
+
+        // GET: Asignaciones/Instrucciones/5            (vista previa de PDF e imágenes)
+        // GET: Asignaciones/Instrucciones/5?descargar=true
+        public ActionResult Instrucciones(int id, bool descargar = false)
+        {
+            var usuario = Session[AutorizarAdministradorAttribute.ClaveSesion] as UsuarioDto;
+
+            using (var db = new EduNexusDbContext())
+            {
+                var fila = db.Asignaciones.FirstOrDefault(a => a.id_asignacion == id);
+
+                // El estudiante dueño de la fila, o quien puede ver la clase (docente, director, administrador)
+                bool permitido = fila != null && usuario != null &&
+                    (EsEstudiante(usuario)
+                        ? fila.fk_id_usuario == usuario.id_usuario
+                        : TieneAccesoALaClase(db, usuario, fila.fk_id_materia ?? 0, fila.fk_id_seccion));
+
+                if (!permitido)
+                {
+                    TempData["Error"] = "No tiene acceso a este archivo.";
+                    return RedirectToAction("AulaVirtual", "AulaVirtual");
+                }
+
+                string ruta = string.IsNullOrEmpty(fila.instrucciones_ruta) || string.IsNullOrEmpty(fila.id_grupo)
+                    ? null
+                    : Path.Combine(Server.MapPath("~/App_Data/Instrucciones/" + fila.id_grupo),
+                        Path.GetFileName(fila.instrucciones_ruta));
+
+                if (ruta == null || !System.IO.File.Exists(ruta))
+                {
+                    return HttpNotFound("El archivo de instrucciones no está disponible.");
+                }
+
+                string extension = Path.GetExtension(ruta).ToLowerInvariant();
+                string tipo = MimeMapping.GetMimeMapping(ruta);
+                Response.AppendHeader("X-Content-Type-Options", "nosniff");
+
+                bool seVeEnPantalla = extension == ".pdf" || extension == ".png" ||
+                                      extension == ".jpg" || extension == ".jpeg";
+
+                if (!descargar && seVeEnPantalla)
+                {
+                    return File(ruta, tipo);
+                }
+
+                return File(ruta, tipo, fila.instrucciones_nombre ?? Path.GetFileName(ruta));
+            }
         }
 
         // GET: Asignaciones/DescargarEntrega/5  (dueño de la entrega o docente de la clase)
@@ -815,6 +908,7 @@ namespace EduNexus.UI.Controllers
                 fechaEntrega = a.fecha_entrega,
                 estado = EstadoVisible(a),
                 archivoNombre = a.archivo_nombre,
+                instruccionesNombre = a.instrucciones_nombre,
                 yaEntrego = !string.IsNullOrEmpty(a.archivo_ruta),
                 puedeEntregar = motivo == null,
                 motivoBloqueo = motivo,
@@ -873,133 +967,5 @@ namespace EduNexus.UI.Controllers
                 parametros = parametros
             };
         }
-    }
-
-    // =========================================================================
-    // MODELOS DE VISTA
-    // =========================================================================
-
-    public class CrearAsignacionVm
-    {
-        public int idMateria { get; set; }
-        public int idSeccion { get; set; }
-
-        public string nombre { get; set; }
-        public string descripcion { get; set; }
-        public string porcentaje { get; set; }
-        public string fechaApertura { get; set; }
-        public string fechaCierre { get; set; }
-
-        public string nombreMateria { get; set; }
-        public string etiquetaSeccion { get; set; }
-        public int cantidadEstudiantes { get; set; }
-        public decimal porcentajeDisponible { get; set; }
-    }
-
-    public class EntregarVm
-    {
-        public int id_asignacion { get; set; }
-        public int idMateria { get; set; }
-        public int idSeccion { get; set; }
-        public string nombreMateria { get; set; }
-        public string nombre { get; set; }
-        public string descripcion { get; set; }
-        public decimal porcentaje { get; set; }
-        public decimal calificacion { get; set; }
-        public DateTime? apertura { get; set; }
-        public DateTime? cierre { get; set; }
-        public DateTime? fechaEntrega { get; set; }
-        public string estado { get; set; }
-        public string archivoNombre { get; set; }
-        public bool yaEntrego { get; set; }
-        public bool puedeEntregar { get; set; }
-        public string motivoBloqueo { get; set; }
-        public string formatos { get; set; }
-        public int tamanoMaxMb { get; set; }
-    }
-
-    public class ResumenAsignacionVm
-    {
-        public int total { get; set; }
-        public int entregadas { get; set; }
-        public int calificadas { get; set; }
-    }
-
-    public class PaginacionVm
-    {
-        public int pagina { get; set; }
-        public int totalPaginas { get; set; }
-        public int totalRegistros { get; set; }
-        public string rutaBase { get; set; }
-        public Dictionary<string, string> parametros { get; set; }
-    }
-
-    public class EstudianteEntregaVm
-    {
-        public int id_asignacion { get; set; }
-        public string nombre { get; set; }
-        public string identificacion { get; set; }
-        public string estado { get; set; }
-        public bool entrego { get; set; }
-        public bool calificada { get; set; }
-        public bool tieneArchivo { get; set; }
-        public string archivoNombre { get; set; }
-        public DateTime? fechaEntrega { get; set; }
-        public decimal calificacion { get; set; }
-    }
-
-    public class DetalleAsignacionVm
-    {
-        public int id { get; set; }
-        public string nombre { get; set; }
-        public string descripcion { get; set; }
-        public decimal porcentaje { get; set; }
-        public DateTime? apertura { get; set; }
-        public DateTime? cierre { get; set; }
-        public int idMateria { get; set; }
-        public int idSeccion { get; set; }
-        public string nombreMateria { get; set; }
-        public string etiquetaSeccion { get; set; }
-        public bool puedeCalificar { get; set; }
-        public int total { get; set; }
-        public int entregaron { get; set; }
-        public int calificadas { get; set; }
-        public string q { get; set; }
-        public string estado { get; set; }
-        public int filtrados { get; set; }
-        public List<EstudianteEntregaVm> items { get; set; }
-        public PaginacionVm paginacion { get; set; }
-    }
-
-    public class HistorialItemVm
-    {
-        public int id_asignacion { get; set; }
-        public string estudiante { get; set; }
-        public string asignacion { get; set; }
-        public DateTime? apertura { get; set; }
-        public DateTime? cierre { get; set; }
-        public string estado { get; set; }
-        public DateTime? fechaEntrega { get; set; }
-        public decimal porcentaje { get; set; }
-        public decimal calificacion { get; set; }
-        public bool calificada { get; set; }
-        public bool entrego { get; set; }
-    }
-
-    public class HistorialVm
-    {
-        public int idMateria { get; set; }
-        public int idSeccion { get; set; }
-        public string nombreMateria { get; set; }
-        public string etiquetaSeccion { get; set; }
-        public bool esDocente { get; set; }
-        public bool esEstudiante { get; set; }
-        public bool hayRegistros { get; set; }
-        public string estado { get; set; }
-        public List<SelectListItem> estudiantes { get; set; }
-        public List<SelectListItem> asignaciones { get; set; }
-        public int total { get; set; }
-        public List<HistorialItemVm> items { get; set; }
-        public PaginacionVm paginacion { get; set; }
     }
 }

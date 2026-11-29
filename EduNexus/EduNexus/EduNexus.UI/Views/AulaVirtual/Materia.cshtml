@@ -17,8 +17,8 @@
         ?? new List<EduNexus.UI.Models.Identity.NotificacionEntity>();
     var recordatoriosClase = (ViewBag.RecordatoriosClase as List<EduNexus.UI.Controllers.RecordatorioClaseVm>)
         ?? new List<EduNexus.UI.Controllers.RecordatorioClaseVm>();
-    var resumenes = (ViewBag.ResumenPorAsignacion as Dictionary<int, EduNexus.UI.Controllers.ResumenAsignacionVm>)
-        ?? new Dictionary<int, EduNexus.UI.Controllers.ResumenAsignacionVm>();
+    var resumenes = (ViewBag.ResumenPorAsignacion as Dictionary<int, EduNexus.UI.Models.ResumenAsignacionVm>)
+        ?? new Dictionary<int, EduNexus.UI.Models.ResumenAsignacionVm>();
     var asignaciones = (Model ?? new List<EduNexus.Abstracciones.ModelosParaUI.Asignaciones.AsignacionesDto>()).ToList();
     double? promedioClase = ViewBag.PromedioClase as double?;
     string nivelRendimiento = ViewBag.NivelRendimiento as string ?? "Sin calificaciones";
@@ -223,7 +223,7 @@
                     string estadoTexto;
                     string estadoFiltro = (asignacion.estado ?? "").Trim().ToLower();
 
-                    EduNexus.UI.Controllers.ResumenAsignacionVm resumen;
+                    EduNexus.UI.Models.ResumenAsignacionVm resumen;
                     resumenes.TryGetValue(asignacion.id_asignacion, out resumen);
 
                     switch (estadoFiltro)

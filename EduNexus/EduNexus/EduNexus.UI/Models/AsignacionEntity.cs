@@ -24,5 +24,8 @@ namespace EduNexus.UI.Models.Identity
         public DateTime? fecha_entrega { get; set; }
         public string archivo_nombre { get; set; }
         public string archivo_ruta { get; set; }
+        // Archivo de instrucciones que adjunta el docente
+        public string instrucciones_nombre { get; set; }
+        public string instrucciones_ruta { get; set; }
     }
 }

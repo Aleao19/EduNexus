@@ -1,4 +1,4 @@
-﻿@model EduNexus.UI.Controllers.CrearAsignacionVm
+﻿@model EduNexus.UI.Models.CrearAsignacionVm
 @{
     ViewBag.Title = "Nueva asignación";
 }
@@ -14,12 +14,12 @@
     </div>
 </div>
 
-<div class="row">
-    <div class="col-lg-8">
-        <div class="card shadow-sm">
+@using (Html.BeginForm("CrearAsignacion", "Asignaciones", FormMethod.Post, new { enctype = "multipart/form-data" }))
+{
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
             <div class="card-body">
-                @using (Html.BeginForm("CrearAsignacion", "Asignaciones", FormMethod.Post))
-                {
                     @Html.AntiForgeryToken()
                     @Html.HiddenFor(m => m.idMateria)
                     @Html.HiddenFor(m => m.idSeccion)
@@ -67,8 +67,46 @@
                            class="btn btn-outline-secondary">Cancelar</a>
                         <button type="submit" class="btn btn-primary">Crear asignación</button>
                     </div>
-                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header">
+                <h3 class="card-title">Instrucciones (opcional)</h3>
+            </div>
+            <div class="card-body d-flex flex-column">
+                <label for="instrucciones" id="zonaArchivo"
+                       class="border rounded text-center text-secondary d-flex align-items-center justify-content-center flex-grow-1 p-3"
+                       style="min-height: 320px; cursor: pointer; border-style: dashed !important;">
+                    Seleccione un archivo
+                </label>
+
+                <embed id="previaPdf" type="application/pdf" class="w-100 flex-grow-1 d-none" style="min-height: 420px;" />
+                <img id="previaImagen" alt="Vista previa" class="img-fluid d-none" />
+                <div id="previaOtro" class="alert alert-info d-none">Este formato no tiene vista previa. Se adjuntará al crear la asignación.</div>
+
+                <div id="nombreArchivo" class="small fw-bold mt-2 text-break"></div>
+                <div class="d-flex gap-2 mt-2">
+                    <label for="instrucciones" class="btn btn-outline-secondary btn-sm">Elegir archivo</label>
+                    <button type="button" id="quitarArchivo" class="btn btn-outline-danger btn-sm d-none">Quitar</button>
+                </div>
+
+                <input type="file" id="instrucciones" name="instrucciones" class="d-none"
+                       accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.jpg,.jpeg,.png,.zip"
+                       data-max-mb="@EduNexus.UI.Controllers.AsignacionesController.TamanoMaximoMb" />
+                <div class="form-text">
+                    PDF, Word, PowerPoint, Excel, TXT, JPG, PNG o ZIP. Máximo @EduNexus.UI.Controllers.AsignacionesController.TamanoMaximoMb MB.
+                </div>
+                <div id="errorArchivo" class="text-danger small"></div>
+                @Html.ValidationMessage("instrucciones", new { @class = "text-danger small" })
             </div>
         </div>
     </div>
 </div>
+}
+
+@section Scripts {
+    <script src="@Url.Content("~/Scripts/AulaVirtual/VistaPreviaArchivo.js")"></script>
+}
