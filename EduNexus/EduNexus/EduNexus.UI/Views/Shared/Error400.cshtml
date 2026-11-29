@@ -1,0 +1,32 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+
+    int codigo = (int)ViewData["Codigo"];
+    string mensaje = ViewData["Mensaje"] as string;
+    string titulo;
+
+    switch (codigo)
+    {
+        case 400: titulo = "Solicitud no válida"; break;
+        case 403: titulo = "Acceso denegado"; break;
+        case 404: titulo = "No se encontró la información"; break;
+        default: titulo = "Ocurrió un error"; break;
+    }
+
+    if (string.IsNullOrWhiteSpace(mensaje))
+    {
+        mensaje = "No fue posible completar la solicitud.";
+    }
+
+    ViewBag.Title = titulo;
+}
+
+<div class="empty">
+    <div class="display-4 text-secondary">@codigo</div>
+    <p class="empty-title">@titulo</p>
+    <p class="empty-subtitle text-secondary">@mensaje</p>
+    <div class="empty-action d-flex gap-2">
+        <button type="button" class="btn btn-outline-secondary" onclick="history.back()">Volver</button>
+        <a class="btn btn-primary" href="@Url.Action("Index", "Home")">Ir al inicio</a>
+    </div>
+</div>
