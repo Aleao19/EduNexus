@@ -3,7 +3,7 @@
 @{
     ViewBag.Title = "Asignar estudiantes";
     var estudiantesAsignados = (List<EduNexus.Abstracciones.ModelosParaUI.Secciones.EstudianteSeccionVm>)ViewBag.EstudiantesAsignados;
-    var destinos = (List<EduNexus.Abstracciones.ModelosParaUI.Secciones.SeccionDestinoVm>)ViewBag.SeccionesDestino?? new List<EduNexus.Abstracciones.ModelosParaUI.Secciones.SeccionDestinoVm>();
+    var destinos = (List<EduNexus.Abstracciones.ModelosParaUI.Secciones.SeccionDestinoVm>)ViewBag.SeccionesDestino ?? new List<EduNexus.Abstracciones.ModelosParaUI.Secciones.SeccionDestinoVm>();
     int cantidadAsignada = ViewBag.CantidadAsignada ?? 0;
     int cupoMaximo = ViewBag.CupoMaximo ?? 0;
     int cuposDisponibles = cupoMaximo - cantidadAsignada;
@@ -164,8 +164,10 @@
                                     data-sugerida="@(e.seccion_sugerida ?? "")"
                                     data-motivo="@(e.motivo_sugerencia ?? "")"
                                     data-actual="@(e.id_seccion_sugerida == Model.id_seccion ? "1" : "0")"
-                                    data-url="@(e.id_seccion_sugerida.HasValue ? Url.Action("AsignarEstudiantes", "Secciones", new { id = e.id_seccion_sugerida.Value }) : "")">@e.texto</option>
-                        }
+                                    data-url="@(e.id_seccion_sugerida.HasValue ? Url.Action("AsignarEstudiantes", "Secciones", new { id = e.id_seccion_sugerida.Value }) : "")">
+                                @e.texto
+                                </option>
+                            }
                     </select>
                     <div class="form-hint">Se muestra el género y si el estudiante tiene necesidades (adecuación o discapacidad).</div>
                 </div>
@@ -236,7 +238,7 @@
                                 }
                                 else
                                 {
-                                    using (Html.BeginForm("MoverEstudiante", "Secciones", FormMethod.Post, new { @class = "d-flex gap-2 align-items-center justify-content-end", onsubmit = "return confirm('¿Desea mover a este estudiante a la sección seleccionada?');" }))
+                                    using (Html.BeginForm("MoverEstudiante", "Secciones", FormMethod.Post, new { @class = "d-flex gap-2 align-items-center justify-content-end", data_confirmar = "¿Desea mover a este estudiante a la sección seleccionada?" }))
                                     {
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@Model.id_seccion" />
@@ -272,40 +274,7 @@
 
 @section scripts
 {
-    <script>
-        (function () {
-            var combo = document.getElementById('idUsuario');
-            var aviso = document.getElementById('seccionSugerida');
-            if (!combo || !aviso) { return; }
-            function actualizar() {
-                var op = combo.options[combo.selectedIndex];
-                aviso.textContent = '';
-                if (!op || !op.value) { aviso.classList.add('d-none'); return; }
-                var sugerida = op.getAttribute('data-sugerida');
-                var motivo = op.getAttribute('data-motivo');
-                if (!sugerida) {
-                    aviso.textContent = 'Sin sección sugerida: no hay secciones del grado con cupo.';
-                } else {
-                    aviso.appendChild(document.createTextNode('Sección sugerida: '));
-                    var fuerte = document.createElement('strong');
-                    fuerte.textContent = sugerida;
-                    aviso.appendChild(fuerte);
-                    aviso.appendChild(document.createTextNode(' (' + motivo + ').'));
-                    if (op.getAttribute('data-actual') === '1') {
-                        aviso.appendChild(document.createTextNode(' Es esta sección.'));
-                    } else {
-                        aviso.appendChild(document.createTextNode(' Puede asignarlo aquí de todos modos o '));
-                        var enlace = document.createElement('a');
-                        enlace.href = op.getAttribute('data-url');
-                        enlace.textContent = 'ir a la sección sugerida';
-                        aviso.appendChild(enlace);
-                        aviso.appendChild(document.createTextNode('.'));
-                    }
-                }
-                aviso.classList.remove('d-none');
-            }
-            combo.addEventListener('change', actualizar);
-            actualizar();
-        })();
-    </script>
+    <script src="@Url.Content("~/Scripts/General/ConfirmarEnvio.js")"></script>
+    <script src="@Url.Content("~/Scripts/Secciones/AsignarEstudiantes.js")"></script>
+}
 }

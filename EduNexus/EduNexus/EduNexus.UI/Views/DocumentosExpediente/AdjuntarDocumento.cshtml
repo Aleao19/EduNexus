@@ -59,6 +59,7 @@
                        class="form-control"
                        accept=".pdf,.jpg,.jpeg,.png"
                        data-tamano-maximo="@tamanoMaximo"
+                       data-msg-tamano="El documento no puede superar los @tamanoTexto."
                        required />
                 @Html.ValidationMessage("archivo", "", new { @class = "text-danger", id = "errorArchivo" })
                 <div class="form-hint">
@@ -83,24 +84,5 @@
 
 @section Scripts {
     @Scripts.Render("~/bundles/jqueryval")
-    <script>
-        // Evita enviar archivos más grandes que el límite del servidor
-        // (de lo contrario el servidor rechaza la solicitud completa).
-        document.addEventListener("DOMContentLoaded", function () {
-            var formulario = document.getElementById("formDocumento");
-            var archivo = document.getElementById("archivo");
-            if (!formulario || !archivo) { return; }
-
-            var maximo = parseInt(archivo.getAttribute("data-tamano-maximo"), 10);
-
-            formulario.addEventListener("submit", function (evento) {
-                if (archivo.files && archivo.files.length > 0 && archivo.files[0].size > maximo) {
-                    evento.preventDefault();
-                    var error = document.getElementById("errorArchivo");
-                    var texto = "El documento no puede superar los @tamanoTexto.";
-                    if (error) { error.textContent = texto; } else { alert(texto); }
-                }
-            });
-        });
-    </script>
+    <script src="@Url.Content("~/Scripts/DocumentosExpediente/AdjuntarDocumento.js")"></script>
 }
