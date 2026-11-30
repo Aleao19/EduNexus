@@ -46,6 +46,25 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Models\AsignacionViewModels.cs" />
+    <Compile Include="Models\Error400Attribute.cs" />
+    <Content Include="Views\Shared\Error400.cshtml" />
+    <Content Include="Scripts\AulaVirtual\VistaPreviaArchivo.js" />
+    <Content Include="Scripts\ConsultaNotas\BoletinModal.js" />
+    <Content Include="Scripts\ConsultaNotas\Notas.js" />
+    <Content Include="Scripts\DocumentosExpediente\AdjuntarDocumento.js" />
+    <Content Include="Scripts\General\ConfirmarEnvio.js" />
+    <Content Include="Scripts\General\ConsultaCedula.js" />
+    <Content Include="Scripts\General\FormatoCedula.js" />
+    <Content Include="Scripts\General\ValidacionFormulario.js" />
+    <Content Include="Scripts\Secciones\AsignarEstudiantes.js" />
+    <Content Include="Conexion.config" Condition="Exists('Conexion.config')" />
+    <Content Include="Secretos.config" Condition="Exists('Secretos.config')" />
+    <None Include="Conexion.ejemplo.config" />
+    <None Include="Properties\PublishProfiles\site112813-WebDeploy.pubxml" />
+    <None Include="Secretos.ejemplo.config" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="Antlr3.Runtime, Version=3.5.0.2, Culture=neutral, PublicKeyToken=eb42632606e9261f, processorArchitecture=MSIL">
       <HintPath>..\packages\Antlr.3.5.0.2\lib\Antlr3.Runtime.dll</HintPath>
     </Reference>
@@ -270,7 +289,6 @@
     <Compile Include="Models\SeccionMateriaEntity.cs" />
     <Compile Include="Models\UsuarioEntity.cs" />
     <Compile Include="Models\ValidacionExpediente.cs" />
-    <Compile Include="obj\Debug\.NETFramework,Version=v4.8.AssemblyAttributes.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -299,7 +317,6 @@
     <Content Include="Scripts\bootstrap.esm.min.js" />
     <Content Include="Scripts\bootstrap.js" />
     <Content Include="Scripts\bootstrap.min.js" />
-    <Content Include=".vs\EduNexus.UI.csproj.dtbcache.json" />
     <None Include="Scripts\jquery-3.7.0.intellisense.js" />
     <Content Include="Scripts\jquery-3.7.0.js" />
     <Content Include="Scripts\jquery-3.7.0.min.js" />
@@ -324,13 +341,6 @@
     <Content Include="Views\Prematriculas\Listado.cshtml" />
     <Content Include="Views\Prematriculas\Renovar.cshtml" />
     <Content Include="Views\Shared\_HorarioSemanal.cshtml" />
-    <Content Include="bin\es - Copia\System.Web.Helpers.resources.dll" />
-    <Content Include="bin\es - Copia\System.Web.Mvc.resources.dll" />
-    <Content Include="bin\es - Copia\System.Web.Optimization.resources.dll" />
-    <Content Include="bin\es - Copia\System.Web.Razor.resources.dll" />
-    <Content Include="bin\es - Copia\System.Web.WebPages.Deployment.resources.dll" />
-    <Content Include="bin\es - Copia\System.Web.WebPages.Razor.resources.dll" />
-    <Content Include="bin\es - Copia\System.Web.WebPages.resources.dll" />
     <Content Include="bin\es\System.Web.Helpers.resources.dll" />
     <Content Include="bin\es\System.Web.Mvc.resources.dll" />
     <Content Include="bin\es\System.Web.Optimization.resources.dll" />
@@ -348,33 +358,10 @@
     <Content Include="bin\roslyn\Microsoft.CodeAnalysis.VisualBasic.dll" />
     <Content Include="bin\roslyn\Microsoft.DiaSymReader.Native.amd64.dll" />
     <Content Include="bin\roslyn\Microsoft.DiaSymReader.Native.x86.dll" />
-    <Content Include="bin\roslyn\Microsoft.Win32.Primitives.dll" />
-    <Content Include="bin\roslyn\System.AppContext.dll" />
     <Content Include="bin\roslyn\System.Collections.Immutable.dll" />
-    <Content Include="bin\roslyn\System.Console.dll" />
-    <Content Include="bin\roslyn\System.Diagnostics.DiagnosticSource.dll" />
-    <Content Include="bin\roslyn\System.Diagnostics.FileVersionInfo.dll" />
-    <Content Include="bin\roslyn\System.Diagnostics.StackTrace.dll" />
-    <Content Include="bin\roslyn\System.Globalization.Calendars.dll" />
-    <Content Include="bin\roslyn\System.IO.Compression.dll" />
-    <Content Include="bin\roslyn\System.IO.Compression.ZipFile.dll" />
-    <Content Include="bin\roslyn\System.IO.FileSystem.dll" />
-    <Content Include="bin\roslyn\System.IO.FileSystem.Primitives.dll" />
-    <Content Include="bin\roslyn\System.Net.Http.dll" />
-    <Content Include="bin\roslyn\System.Net.Sockets.dll" />
     <Content Include="bin\roslyn\System.Reflection.Metadata.dll" />
-    <Content Include="bin\roslyn\System.Runtime.InteropServices.RuntimeInformation.dll" />
-    <Content Include="bin\roslyn\System.Security.Cryptography.Algorithms.dll" />
-    <Content Include="bin\roslyn\System.Security.Cryptography.Encoding.dll" />
-    <Content Include="bin\roslyn\System.Security.Cryptography.Primitives.dll" />
-    <Content Include="bin\roslyn\System.Security.Cryptography.X509Certificates.dll" />
     <Content Include="bin\roslyn\System.Text.Encoding.CodePages.dll" />
     <Content Include="bin\roslyn\System.Threading.Tasks.Extensions.dll" />
-    <Content Include="bin\roslyn\System.ValueTuple.dll" />
-    <Content Include="bin\roslyn\System.Xml.ReaderWriter.dll" />
-    <Content Include="bin\roslyn\System.Xml.XmlDocument.dll" />
-    <Content Include="bin\roslyn\System.Xml.XPath.dll" />
-    <Content Include="bin\roslyn\System.Xml.XPath.XDocument.dll" />
     <Content Include="bin\roslyn\vbc.exe" />
     <Content Include="bin\roslyn\VBCSCompiler.exe" />
     <Content Include="Content\DataTable\dataTables.dataTables.min.css" />

@@ -1,5 +1,6 @@
 ﻿
 using System;
+using System.Configuration;
 using EduNexus.Abstracciones.ModelosParaUI.Usuarios;
 using EduNexus.UI.Models;
 using EduNexus.UI.Models.Identity;
@@ -59,7 +60,8 @@ namespace EduNexus.UI.Controllers
                 {
                     // Enviar correo de recuperación
                     var fromAddress =
-                        new MailAddress("noreply@edunexus.com");
+                        new MailAddress(
+                            ConfigurationManager.AppSettings["SmtpUsuario"]);
 
                     var toAddress = new MailAddress(email);
 
@@ -78,8 +80,8 @@ namespace EduNexus.UI.Controllers
                         Timeout = 15000,
 
                         Credentials = new System.Net.NetworkCredential(
-                            "your-email@gmail.com",
-                            "your-password")
+                            ConfigurationManager.AppSettings["SmtpUsuario"],
+                            ConfigurationManager.AppSettings["SmtpClave"])
                     })
                     {
                         using (var mailMessage =
